@@ -1,1 +1,1 @@
-{ Filter = { Bundles = ( "com.exile90.icleanerpro" ); }; }
+{ Filter = { Bundles = ( "com.exile90.icleanerpro", "com.ivanobilenchi.icleaner" ); }; }
