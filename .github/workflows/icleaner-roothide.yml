@@ -51,13 +51,13 @@ jobs:
           shopt -s nullglob
           debs=(iCleanerProRespringFix/packages/*_iphoneos-arm64e.deb)
           test "${#debs[@]}" -gt 0
-          tag="icleaner-roothide-v0.1.5-proclog"
+          tag="icleaner-roothide-v0.2.0-methodhook1"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "${debs[@]}" --clobber
           else
             gh release create "$tag" "${debs[@]}" \
               --target "$GITHUB_SHA" \
-              --title "iCleaner Pro Respring Fix v0.1.5 test6 process logging (experimental)" \
+              --title "iCleaner Pro Respring Fix v0.2.0 test7 native method hook (experimental)" \
               --notes "Experimental iCleaner Pro-specific RootHide build. Experimental app-scoped RootHide build. Retains test5 command interception; adds kill-target process names and launchctl verbs to /var/mobile/Documents/iCleanerProRespringFix.log. NOT verified to preserve ClockChime hourglass. This release is NOT SileoRespringFix. Use at your own risk and uninstall if the respring behavior is unchanged." \
               --prerelease
           fi
