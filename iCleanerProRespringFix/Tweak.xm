@@ -79,18 +79,6 @@ static bool isTargetSpawn(const char *path, char *const argv[]) {
     return %orig;
 }
 
-%hookf(int, system, const char *command) {
-    if (isExactSbreloadCommand(command)) {
-        const char *replacement = jbroot("/usr/bin/killall");
-        char newCommand[1024];
-        int n = snprintf(newCommand, sizeof(newCommand), "%s SpringBoard", replacement);
-        if (n > 0 && (size_t)n < sizeof(newCommand)) {
-            NSLog(@"[iCleanerProRespringFix] Redirecting sbreload system() to killall SpringBoard");
-            return %orig(newCommand);
-        }
-    }
-    return %orig;
-}
 
 %ctor {
     @autoreleasepool {
