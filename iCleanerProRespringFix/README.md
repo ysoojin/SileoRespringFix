@@ -1,39 +1,40 @@
-# iCleaner Pro Respring Fix — RootHide test 4 (launchctl1)
+# iCleaner Pro Respring Diagnostics — RootHide diagnostic2 (v0.1.3)
 
-## Confirmed diagnostic evidence
+## What the user's test4 log proved
 
-The user's diagnostic1 log includes:
+- The tweak was injected into `com.ivanobilenchi.icleaner`.
+- iCleaner spawned `launchctl` for a `backboardd` operation.
+- The test4 hook successfully ran `event=replace_launchctl_backboardd`.
+- Subsequently iCleaner spawned a separate `killall SpringBoard` and sent SIGTERM to two numeric PIDs.
+- Despite the command substitution, the ClockChime ⏳ hourglass disappeared.
 
-- `event=loaded exe=com.ivanobilenchi.icleaner`: **tweak injection works**.
-- Four `posix_spawn exe=launchctl` calls around the Respring request.
-- Two calls with `backboardd=1` and none with `sbreload=1`.
+The processes behind those PIDs are **not identified by the test4 log**. They may or may not include ClockChime.
 
-The diagnostic1 recording does **not** contain the exact launchctl subcommands, so the behavior of the new fix is still **unverified**.
+## Diagnostic2 — observation only
 
-## Test 4: narrowly scoped fix
+This package **does not rewrite any respring commands or suppress any process signals**. It adds:
 
-The tweak changes only these calls, **when made inside iCleaner Pro**, to RootHide `killall SpringBoard`:
+- The specific `launchctl` verb (from a small allowlist) without raw command arguments.
+- The executable names, when resolvable, of processes targeted by `kill(pid, signal)`, via `proc_name`.
+- A `v=diagnostic2` marker so entries can be distinguished from previous tests.
 
-- `launchctl stop com.apple.backboardd`
-- `launchctl stop system/com.apple.backboardd`
-- `launchctl kickstart -k system/com.apple.backboardd`
+Log file: `/var/mobile/Documents/iCleanerProRespringFix.log`.
 
-An unrecognized launchctl call is passed through without modification. Existing sbreload interception remains as a fallback. The app-specific bundle and executable filters remain in place.
+Only the *iCleaner Pro* app is hooked. No other app or SpringBoard receives this tweak.
 
-Other tools and all other `launchctl` operations are untouched. The original SileoRespringFix is unchanged.
+## Installation and test
 
-## Testing
+1. Download the diagnostic2 `*_iphoneos-arm64e.deb` from the release `icleaner-roothide-v0.1.3-diagnostic2`.
+2. Install directly using RootHide Sileo (replaces the prior iCleaner experimental tweak).
+3. Force close iCleaner Pro, then reopen it. Check the log includes `v=diagnostic2 event=loaded`.
+4. Test a **nonessential** cleanup operation followed by iCleaner Pro's own Respring **once**, if comfortable.
+5. Send the lines with `v=diagnostic2` from the log. If `target_name=ClockChime` appears near a `sig=15`, this would support a direct process-termination explanation; absence is not conclusive.
 
-1. Install `0.1.2~launchctl1` from the iCleaner test-4 GitHub prerelease in RootHide Sileo (it upgrades diagnostic1).
-2. Close and reopen iCleaner Pro, confirm ClockChime ⏳ is visible.
-3. Test a noncritical operation and accept iCleaner Pro's own Respring once.
-4. Check the ClockChime ⏳ and the log at `/var/mobile/Documents/iCleanerProRespringFix.log`.
-5. If the log shows `event=replace_launchctl_backboardd`, the targeted call was replaced. If not, the launchctl command shape differs from the recognized patterns.
+**Prefer the already proven workaround** when you do not want additional testing: cancel iCleaner Pro's own Respring and use Control Center Respring.
 
-If the fix fails, cancel iCleaner's own Respring next time and use Control Center Respring, which is known to preserve ⏳. Do not change iOS/jailbreak or disable essential tweaks to test. If iCleaner requires a userspace reboot rather than Respring, cancel.
+No changes to iOS version, Dopamine RootHide, ClockChime, Immortalizer, NiceBarX, or SileoRespringFix are required.
 
 ## Build
-
 ```sh
 cd iCleanerProRespringFix
 make clean
