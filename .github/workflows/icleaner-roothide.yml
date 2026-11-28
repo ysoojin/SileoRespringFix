@@ -1,0 +1,59 @@
+name: iCleaner Pro RootHide Test DEB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-icleaner:
+    runs-on: macos-15
+    steps:
+      - name: Check out iCleaner tweak source
+        uses: actions/checkout@v4
+
+      - name: Install RootHide Theos and pinned iOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ldid xz dpkg
+          git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/theos/sdks"
+          curl --fail --location --retry 5 --retry-delay 3 \
+            -o "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" \
+            "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz"
+          tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
+          test -d "$HOME/theos/sdks/iPhoneOS15.6.sdk"
+
+      - name: Build experimental iCleaner RootHide DEB
+        working-directory: iCleanerProRespringFix
+        shell: bash
+        run: |
+          set -euo pipefail
+          make clean
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
+
+      - name: Publish experimental iCleaner DEB to Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(iCleanerProRespringFix/packages/*_iphoneos-arm64e.deb)
+          test "${#debs[@]}" -gt 0
+          tag="icleaner-roothide-v0.1.0-test1"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${debs[@]}" --clobber
+          else
+            gh release create "$tag" "${debs[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "iCleaner Pro Respring Fix v0.1.0 (experimental)" \
+              --notes "Experimental iCleaner Pro-specific RootHide build. The iCleaner Pro respring API has NOT been verified. This release is NOT SileoRespringFix. Use at your own risk and uninstall if the respring behavior is unchanged." \
+              --prerelease
+          fi
+          echo "Release: https://github.com/$GH_REPO/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
