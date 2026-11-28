@@ -7,6 +7,7 @@
 #import <roothide.h>
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const char *lastPathComponent(const char *path) {
