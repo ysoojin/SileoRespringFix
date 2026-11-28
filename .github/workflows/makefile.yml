@@ -1,27 +1,78 @@
-name: Makefile CI
+name: Manual RootHide Build
 
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish/update a test Release after a successful build'
+        required: true
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Release tag (used only when Publish is enabled)'
+        required: true
+        type: string
+        default: 'v0.0.1-roothide.1'
+
+permissions:
+  contents: write
 
 jobs:
-  build:
-
-    runs-on: ubuntu-latest
-
+  build-roothide:
+    runs-on: macos-15
     steps:
-    - uses: actions/checkout@v4
+      - name: Check out tested RootHide source branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/native-roothide-package
 
-    - name: configure
-      run: ./configure
+      - name: Install RootHide Theos and iOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ldid xz dpkg
+          git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/theos/sdks"
+          curl --fail --location --retry 5 --retry-delay 3 \
+            -o "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" \
+            "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz"
+          tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
+          test -d "$HOME/theos/sdks/iPhoneOS15.6.sdk"
 
-    - name: Install dependencies
-      run: make
+      - name: Build native RootHide DEB
+        shell: bash
+        run: |
+          set -euo pipefail
+          make clean
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
 
-    - name: Run check
-      run: make check
+      - name: Upload DEB to Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SileoRespringFix-RootHide
+          path: packages/*_iphoneos-arm64e.deb
+          if-no-files-found: error
 
-    - name: Run distcheck
-      run: make distcheck
+      - name: Publish or update test Release
+        if: ${{ inputs.publish_release }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(packages/*_iphoneos-arm64e.deb)
+          test "${#debs[@]}" -gt 0
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${debs[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${debs[@]}" \
+              --target "$(git rev-parse HEAD)" \
+              --title "SileoRespringFix RootHide (test)" \
+              --notes "Native RootHide DEB. Source: fix/native-roothide-package. Test build; not a guarantee of device compatibility." \
+              --prerelease
+          fi
