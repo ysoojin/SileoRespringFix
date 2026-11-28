@@ -51,13 +51,13 @@ jobs:
           shopt -s nullglob
           debs=(iCleanerProRespringFix/packages/*_iphoneos-arm64e.deb)
           test "${#debs[@]}" -gt 0
-          tag="icleaner-roothide-v0.1.0-test1"
+          tag="icleaner-roothide-v0.1.0-test2"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "${debs[@]}" --clobber
           else
             gh release create "$tag" "${debs[@]}" \
               --target "$GITHUB_SHA" \
-              --title "iCleaner Pro Respring Fix v0.1.0 (experimental)" \
+              --title "iCleaner Pro Respring Fix v0.1.0 test2 (experimental)" \
               --notes "Experimental iCleaner Pro-specific RootHide build. The iCleaner Pro respring API has NOT been verified. This release is NOT SileoRespringFix. Use at your own risk and uninstall if the respring behavior is unchanged." \
               --prerelease
           fi
