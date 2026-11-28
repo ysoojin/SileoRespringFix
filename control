@@ -1,8 +1,8 @@
 Package: com.nightwind.sileorespringfix
-Name: SileoRespringFix
-Version: 0.0.1
+Name: SileoRespringFix (RootHide)
+Version: 0.0.1+roothide.1
 Architecture: iphoneos-arm
-Description: Changes "sbreload" in Sileo to "killall SpringBoard" to avoid a bug in Dopamine where a black screen happens.
+Description: Changes the Sileo respring action from sbreload to killall SpringBoard. Built natively for RootHide.
 Maintainer: Nightwind
 Author: Nightwind
 Section: Tweaks
