@@ -1,6 +1,6 @@
 @import UIKit;
 #import <spawn.h>
-#import <rootless.h>
+#import <roothide.h>
 
 @interface DownloadsTableViewController : UIViewController
 @end
@@ -12,9 +12,12 @@ void respring() {
 	extern char **environ;
 	pid_t pid;
 
+	// RootHide's jailbreak root is randomized. Resolve the path at runtime.
+	const char *killallPath = jbroot("/usr/bin/killall");
+
 	const char *args_sb[] = {"killall", "SpringBoard", NULL};
-	posix_spawn(&pid, ROOT_PATH("/usr/bin/killall"), NULL, NULL, (char *const *)args_sb, environ);
+	posix_spawn(&pid, killallPath, NULL, NULL, (char *const *)args_sb, environ);
 
 	const char *args_sileo[] = {"killall", "Sileo", NULL};
-	posix_spawn(&pid, ROOT_PATH("/usr/bin/killall"), NULL, NULL, (char *const *)args_sileo, environ);
+	posix_spawn(&pid, killallPath, NULL, NULL, (char *const *)args_sileo, environ);
 }
