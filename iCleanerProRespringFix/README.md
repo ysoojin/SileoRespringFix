@@ -4,11 +4,11 @@
 
 ## What it attempts
 
-If **iCleaner Pro** starts `sbreload` using `posix_spawn`, `posix_spawnp`, or a bare `system("sbreload")` call, the tweak substitutes RootHide's `killall SpringBoard`.
+If **iCleaner Pro** starts `sbreload` using `posix_spawn` or `posix_spawnp` (including a simple `sh -c sbreload` invocation), the tweak substitutes RootHide's `killall SpringBoard`.
 
 It never replaces `sbreload` globally and never injects into SpringBoard. Filtering uses the iCleaner Pro app bundle identifier `com.exile90.icleanerpro`.
 
-**Important limitation:** iCleaner Pro is not open source. We have not established that the user's version uses any of these three APIs or `sbreload` for its post-cleaning Respring. Consequently, a successful build does **not** guarantee the fix works. If the hourglass still disappears, avoid repeatedly reinstalling; report the result so the actual command can be identified.
+**Important limitation:** iCleaner Pro is not open source. We have not established that the user's version uses either of these two APIs or `sbreload` for its post-cleaning Respring. Consequently, a successful build does **not** guarantee the fix works. If the hourglass still disappears, avoid repeatedly reinstalling; report the result so the actual command can be identified.
 
 ## Build
 
