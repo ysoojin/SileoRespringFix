@@ -70,16 +70,43 @@ static bool isSbreloadSpawn(const char *path, char *const argv[]) {
     return false;
 }
 
+// Convert only a confirmed backboardd restart command from iCleaner Pro.
+// Other launchctl actions (list, print, enable/disable, bootout, etc.) are left untouched.
+// We have not yet observed the exact argv; unmatched calls remain logged unchanged.
+static bool isBackboarddJob(const char *job) {
+    if (!job) return false;
+    return strcmp(job, "com.apple.backboardd") == 0 ||
+           strcmp(job, "system/com.apple.backboardd") == 0 ||
+           strcmp(job, "backboardd") == 0;
+}
+
+static bool isBackboarddRestart(const char *path, char *const argv[]) {
+    if (strcmp(baseName(path), "launchctl") != 0 || !argv || !argv[1]) return false;
+
+    if (strcmp(argv[1], "stop") == 0 &&
+        argv[2] && isBackboarddJob(argv[2]) && !argv[3]) {
+        return true;
+    }
+
+    if (strcmp(argv[1], "kickstart") == 0 &&
+        argv[2] && strcmp(argv[2], "-k") == 0 &&
+        argv[3] && isBackboarddJob(argv[3]) && !argv[4]) {
+        return true;
+    }
+
+    return false;
+}
+
 %hookf(int, posix_spawn,
        pid_t *pid, const char *path,
        const posix_spawn_file_actions_t *fileActions,
        const posix_spawnattr_t *attributes,
        char *const argv[], char *const envp[]) {
     logEvent("posix_spawn", path, argv, 0, 0);
-    if (isSbreloadSpawn(path, argv)) {
+    if (isSbreloadSpawn(path, argv) || isBackboarddRestart(path, argv)) {
         const char *replacement = jbroot("/usr/bin/killall");
         char *const args[] = {(char *)"killall", (char *)"SpringBoard", NULL};
-        logEvent("replace_sbreload", replacement, args, 0, 0);
+        logEvent(strcmp(baseName(path), "launchctl") == 0 ? "replace_launchctl_backboardd" : "replace_sbreload", replacement, args, 0, 0);
         return %orig(pid, replacement, fileActions, attributes, args, envp);
     }
     return %orig;
@@ -91,10 +118,10 @@ static bool isSbreloadSpawn(const char *path, char *const argv[]) {
        const posix_spawnattr_t *attributes,
        char *const argv[], char *const envp[]) {
     logEvent("posix_spawnp", path, argv, 0, 0);
-    if (isSbreloadSpawn(path, argv)) {
+    if (isSbreloadSpawn(path, argv) || isBackboarddRestart(path, argv)) {
         const char *replacement = jbroot("/usr/bin/killall");
         char *const args[] = {(char *)"killall", (char *)"SpringBoard", NULL};
-        logEvent("replace_sbreload", replacement, args, 0, 0);
+        logEvent(strcmp(baseName(path), "launchctl") == 0 ? "replace_launchctl_backboardd" : "replace_sbreload", replacement, args, 0, 0);
         return %orig(pid, replacement, fileActions, attributes, args, envp);
     }
     return %orig;
