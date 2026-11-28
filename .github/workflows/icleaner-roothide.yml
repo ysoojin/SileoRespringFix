@@ -1,6 +1,11 @@
 name: iCleaner Pro RootHide Test DEB
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'iCleanerProRespringFix/**'
+      - '.github/workflows/icleaner-roothide.yml'
   workflow_dispatch:
 
 permissions:
