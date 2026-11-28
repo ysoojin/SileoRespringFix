@@ -1,52 +1,30 @@
-# iCleaner Pro Respring Fix — test7 (v0.2.0, methodhook1)
+# iCleaner Pro Respring Fix (RootHide)
 
-## Original iCleaner Pro 7.10.0 DEB analysis
+Version **0.2.1** | Package `com.ysoojin.icleanerprorespringfix`
 
-The user supplied `com.exile90.icleanerpro_7.10.0_iphoneos-arm64e.deb` and the `test6` diagnostic log.
+Fixes iCleaner Pro **7.10.0**'s own Respring action in the tested iOS 17.0 / Dopamine RootHide environment. The original iCleaner implementation restarts `backboardd`, which caused ClockChime's Immortalizer ⏳ indicator to disappear. This tweak hooks `+[ICThisDevice respring]` and invokes RootHide's `killall SpringBoard` instead.
 
-Analysis of the actual Mach-O binary (`Applications/iCleaner.app/iCleaner`) found the **Objective-C class method** `+[ICThisDevice respring]`. Its disassembly shows:
+The user confirmed that the ⏳ indicator **remains visible** after respringing from iCleaner with the same method hook.
 
-1. `-[ICDaemon stopDaemonWithIdentifier:@"com.apple.backboardd"]`
-2. `+[NSThread sleepForTimeInterval:5.0]`
-3. `-[ICDaemon stopTasks:]`, including `"backboardd"`, `"SpringBoard"`, and `"sbreload"`.
+## Behavior
 
-The test6 log independently confirms the app sent **SIGTERM (15)** to `SpringBoard` and `backboardd`:
+- Only hooks iCleaner Pro; no system-wide spawn or kill hooks
+- Never invokes iCleaner's original backboardd restart as fallback
+- Does not write diagnostic logs
+- Leaves SileoRespringFix unchanged
 
-```text
-event=kill target_name=SpringBoard sig=15
-event=kill target_name=backboardd sig=15
-```
+## Install
 
-This explains why intercepting individual `launchctl` commands in earlier test builds was insufficient.
+Download the iCleaner Pro DEB from the [RootHide release](https://github.com/ysoojin/SileoRespringFix/releases/tag/icleaner-roothide-v0.2.1) and install directly in RootHide Sileo. The package ID is unchanged from earlier iCleaner test versions, so it upgrades the installed tweak.
 
-## What test7 changes
-
-**Instead of intercepting `posix_spawn`, `launchctl`, or `kill` globally**, the tweak hooks the actual `+[ICThisDevice respring]` method.
-
-When iCleaner Pro calls that method, test7 **does not execute the original method**. It spawns only the RootHide `killall SpringBoard` executable, leaving `backboardd` alone.
-
-This is scoped to the iCleaner app bundle using the tweak filter and a bundle-ID check. The installed SileoRespringFix and other apps remain unchanged.
-
-**Experimental:** This method hook is based on iCleaner Pro **7.10.0**, not tested on the user's device yet. Other iCleaner versions may differ. If spawning `killall` fails, the tweak deliberately does not fall back to iCleaner's more disruptive original Respring.
-
-## How to test
-
-1. Install `0.2.0~methodhook1` from release `icleaner-roothide-v0.2.0-methodhook1` using RootHide Sileo; it replaces the previous iCleaner tweak.
-2. Fully close and reopen iCleaner Pro.
-3. Check `/var/mobile/Documents/iCleanerProRespringFix.log` for `v=test7 event=loaded_method_hook`.
-4. When ClockChime shows its ⏳ indicator, run a **nonessential** cleanup or tweak change, and confirm iCleaner's own Respring once.
-5. Check the indicator and the latest `v=test7` log lines.
-
-Successful interception generates `event=ICThisDevice_respring_intercepted` followed by `event=springboard_only_spawn_result result=0`.
-
-If iCleaner does not restart or unexpectedly behaves, use CC Respring and uninstall this experimental tweak. Do not alter iOS 17.0, Dopamine RootHide, Immortalizer, NiceBarX, or SileoRespringFix.
+If you previously tested a diagnostic build, the old `/var/mobile/Documents/iCleanerProRespringFix.log` file remains on disk until manually deleted (e.g., with Filza). Version 0.2.1 does not create or append to this file.
 
 ## Build
-
-With RootHide Theos:
 
 ```sh
 cd iCleanerProRespringFix
 make clean
 make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
 ```
+
+Only iCleaner Pro 7.10.0 on the user's setup has been tested. No wider compatibility guarantee is made.

@@ -1,13 +1,16 @@
-name: Manual RootHide Release (DEB)
+name: SileoRespringFix RootHide DEB
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'Makefile'
+      - 'Headers.h'
+      - 'Tweak.xm'
+      - 'SileoRespringFix.plist'
+      - 'control'
+      - '.github/workflows/makefile.yml'
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: 'Release tag (existing tag will have its DEB updated)'
-        required: true
-        type: string
-        default: 'v0.0.1-roothide.manual'
 
 permissions:
   contents: write
@@ -16,10 +19,8 @@ jobs:
   build-and-release:
     runs-on: macos-15
     steps:
-      - name: Check out working RootHide source
+      - name: Check out source
         uses: actions/checkout@v4
-        with:
-          ref: fix/native-roothide-package
 
       - name: Install RootHide Theos and iOS SDK
         shell: bash
@@ -35,7 +36,7 @@ jobs:
           tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
           test -d "$HOME/theos/sdks/iPhoneOS15.6.sdk"
 
-      - name: Build native RootHide DEB
+      - name: Build Sileo RootHide DEB
         shell: bash
         run: |
           set -euo pipefail
@@ -43,24 +44,23 @@ jobs:
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
           test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
 
-      - name: Publish DEB directly to GitHub Releases
+      - name: Publish Sileo DEB to Releases
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
           shopt -s nullglob
           debs=(packages/*_iphoneos-arm64e.deb)
           test "${#debs[@]}" -gt 0
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${debs[@]}" --clobber
+          tag="sileo-roothide-v0.1.0"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${debs[@]}" --clobber
           else
-            gh release create "$RELEASE_TAG" "${debs[@]}" \
-              --target "$(git rev-parse HEAD)" \
-              --title "SileoRespringFix RootHide (manual test build)" \
-              --notes "Native RootHide DEB. Source: fix/native-roothide-package. Tested on one iOS 17.0 RootHide device; compatibility with other systems is not guaranteed." \
-              --prerelease
+            gh release create "$tag" "${debs[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "SileoRespringFix RootHide v0.1.0" \
+              --notes "Native RootHide port of Nightwind's SileoRespringFix. Preserves the ClockChime hourglass when respringing in the tested iOS 17.0 Dopamine RootHide environment. Compatibility with other setups is not verified."
           fi
-          echo "Release: https://github.com/$GH_REPO/releases/tag/$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: https://github.com/$GH_REPO/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

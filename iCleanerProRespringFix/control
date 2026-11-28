@@ -1,8 +1,8 @@
 Package: com.ysoojin.icleanerprorespringfix
-Name: iCleaner Pro Respring Fix (RootHide Method Hook)
-Version: 0.2.0~methodhook1
+Name: iCleaner Pro Respring Fix (RootHide)
+Version: 0.2.1
 Architecture: iphoneos-arm
-Description: Replaces iCleaner Pro 7.10.0 native respring method with SpringBoard-only restart. Experimental RootHide build.
+Description: Replace iCleaner Pro 7.10.0's backboardd restart with a SpringBoard-only respring on RootHide.
 Maintainer: ysoojin
 Author: ysoojin
 Section: Tweaks

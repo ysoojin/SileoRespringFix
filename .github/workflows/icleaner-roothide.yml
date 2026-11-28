@@ -1,4 +1,4 @@
-name: iCleaner Pro RootHide Test DEB
+name: iCleaner Pro Respring Fix RootHide DEB
 
 on:
   push:
@@ -12,13 +12,13 @@ permissions:
   contents: write
 
 jobs:
-  build-icleaner:
+  build-and-release:
     runs-on: macos-15
     steps:
-      - name: Check out iCleaner tweak source
+      - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install RootHide Theos and pinned iOS SDK
+      - name: Install RootHide Theos and iOS SDK
         shell: bash
         run: |
           set -euo pipefail
@@ -32,7 +32,7 @@ jobs:
           tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
           test -d "$HOME/theos/sdks/iPhoneOS15.6.sdk"
 
-      - name: Build experimental iCleaner RootHide DEB
+      - name: Build iCleaner RootHide DEB
         working-directory: iCleanerProRespringFix
         shell: bash
         run: |
@@ -41,7 +41,7 @@ jobs:
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
           test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
 
-      - name: Publish experimental iCleaner DEB to Releases
+      - name: Publish iCleaner DEB to Releases
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,14 +51,13 @@ jobs:
           shopt -s nullglob
           debs=(iCleanerProRespringFix/packages/*_iphoneos-arm64e.deb)
           test "${#debs[@]}" -gt 0
-          tag="icleaner-roothide-v0.2.0-methodhook1"
+          tag="icleaner-roothide-v0.2.1"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "${debs[@]}" --clobber
           else
             gh release create "$tag" "${debs[@]}" \
               --target "$GITHUB_SHA" \
-              --title "iCleaner Pro Respring Fix v0.2.0 test7 native method hook (experimental)" \
-              --notes "Experimental iCleaner Pro-specific RootHide build. Experimental app-scoped RootHide build. Retains test5 command interception; adds kill-target process names and launchctl verbs to /var/mobile/Documents/iCleanerProRespringFix.log. NOT verified to preserve ClockChime hourglass. This release is NOT SileoRespringFix. Use at your own risk and uninstall if the respring behavior is unchanged." \
-              --prerelease
+              --title "iCleaner Pro Respring Fix RootHide v0.2.1" \
+              --notes "iCleaner Pro 7.10.0 RootHide tweak. Replaces its native respring method with a SpringBoard-only restart, preserving ClockChime's hourglass on the tested iOS 17.0 Dopamine RootHide device. No diagnostic logging. Other iCleaner versions are not verified."
           fi
           echo "Release: https://github.com/$GH_REPO/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
