@@ -1,27 +1,22 @@
-name: Manual RootHide Build
+name: Manual RootHide Release (DEB)
 
 on:
   workflow_dispatch:
     inputs:
-      publish_release:
-        description: 'Publish/update a test Release after a successful build'
-        required: true
-        type: boolean
-        default: false
       release_tag:
-        description: 'Release tag (used only when Publish is enabled)'
+        description: 'Release tag (existing tag will have its DEB updated)'
         required: true
         type: string
-        default: 'v0.0.1-roothide.1'
+        default: 'v0.0.1-roothide.manual'
 
 permissions:
   contents: write
 
 jobs:
-  build-roothide:
+  build-and-release:
     runs-on: macos-15
     steps:
-      - name: Check out tested RootHide source branch
+      - name: Check out working RootHide source
         uses: actions/checkout@v4
         with:
           ref: fix/native-roothide-package
@@ -48,15 +43,7 @@ jobs:
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
           test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
 
-      - name: Upload DEB to Actions Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: SileoRespringFix-RootHide
-          path: packages/*_iphoneos-arm64e.deb
-          if-no-files-found: error
-
-      - name: Publish or update test Release
-        if: ${{ inputs.publish_release }}
+      - name: Publish DEB directly to GitHub Releases
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,7 +59,8 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "${debs[@]}" \
               --target "$(git rev-parse HEAD)" \
-              --title "SileoRespringFix RootHide (test)" \
-              --notes "Native RootHide DEB. Source: fix/native-roothide-package. Test build; not a guarantee of device compatibility." \
+              --title "SileoRespringFix RootHide (manual test build)" \
+              --notes "Native RootHide DEB. Source: fix/native-roothide-package. Tested on one iOS 17.0 RootHide device; compatibility with other systems is not guaranteed." \
               --prerelease
           fi
+          echo "Release: https://github.com/$GH_REPO/releases/tag/$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
