@@ -1,27 +1,36 @@
-name: Makefile CI
+name: Build RootHide DEB
 
 on:
   push:
-    branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
-  build:
-
-    runs-on: ubuntu-latest
-
+  build-roothide:
+    runs-on: macos-15
     steps:
-    - uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@v4
 
-    - name: configure
-      run: ./configure
+      - name: Install RootHide Theos and SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/roothide/theos/master/bin/install-theos)"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
-    - name: Install dependencies
-      run: make
+      - name: Build native RootHide package
+        shell: bash
+        run: |
+          set -euo pipefail
+          make clean
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          find packages -name '*_iphoneos-arm64e.deb' -print
+          test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
 
-    - name: Run check
-      run: make check
-
-    - name: Run distcheck
-      run: make distcheck
+      - name: Upload RootHide DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: SileoRespringFix-RootHide
+          path: packages/*_iphoneos-arm64e.deb
+          if-no-files-found: error
