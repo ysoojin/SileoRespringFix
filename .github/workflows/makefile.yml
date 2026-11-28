@@ -16,12 +16,20 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install RootHide Theos and SDK
+      - name: Install RootHide Theos and iOS SDK without GitHub API
         shell: bash
         run: |
           set -euo pipefail
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/roothide/theos/master/bin/install-theos)"
+          brew install ldid xz dpkg
+          git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/theos/sdks"
+          curl --fail --location --retry 5 --retry-delay 3 \
+            -o "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" \
+            "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz"
+          tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
+          test -d "$HOME/theos/sdks/iPhoneOS15.6.sdk"
+
 
       - name: Build native RootHide package
         shell: bash
