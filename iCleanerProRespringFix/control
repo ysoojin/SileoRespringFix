@@ -1,8 +1,8 @@
 Package: com.ysoojin.icleanerprorespringfix
-Name: iCleaner Pro Respring Fix (RootHide)
-Version: 0.1.0~test2
+Name: iCleaner Pro Respring Fix (RootHide Diagnostic)
+Version: 0.1.1~diagnostic1
 Architecture: iphoneos-arm
-Description: Experimental iCleaner-only shim to replace sbreload with SpringBoard-only respring, for RootHide.
+Description: Experimental app-scoped RootHide respring shim with local diagnostic logging.
 Maintainer: ysoojin
 Author: ysoojin
 Section: Tweaks

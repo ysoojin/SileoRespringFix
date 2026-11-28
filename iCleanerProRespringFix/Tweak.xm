@@ -1,92 +1,122 @@
-// Experimental, iCleaner Pro-only sbreload interception.
-// This does NOT modify the global sbreload utility or other applications.
-// iCleaner Pro is proprietary; whether its current version uses these APIs
-// for Respring is not independently established.
+// Experimental iCleaner-specific RootHide respring shim with diagnostics.
+// Logs only process names and respring-related keywords; no shell arguments,
+// user file paths, or private application data are recorded.
 #import <Foundation/Foundation.h>
 #import <spawn.h>
 #import <roothide.h>
 #include <ctype.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
-static const char *lastPathComponent(const char *path) {
-    if (!path) return "";
+static const char *kDiagnosticPath = "/var/mobile/Documents/iCleanerProRespringFix.log";
+
+static const char *baseName(const char *path) {
+    if (!path) return "(null)";
     const char *slash = strrchr(path, '/');
     return slash ? slash + 1 : path;
 }
 
-static bool isExactSbreloadCommand(const char *command) {
-    if (!command) return false;
-    while (isspace((unsigned char)*command)) command++;
-
-    // Only a plain "sbreload" command (optionally given with a path).
-    // Do not rewrite compound shell scripts or unrecognized command lines.
-    const char *end = command + strlen(command);
-    while (end > command && isspace((unsigned char)end[-1])) end--;
-    if (end == command) return false;
-    size_t length = (size_t)(end - command);
-    const char *base = lastPathComponent(command);
-    if (base < command || base > end) return false;
-    size_t baseLength = (size_t)(end - base);
-    return length < 512 && baseLength == strlen("sbreload")
-        && strncmp(base, "sbreload", baseLength) == 0;
+static void logEvent(const char *kind, const char *exe, char *const argv[], pid_t target, int signalNumber) {
+    // Avoid logging command contents; only record keywords and executable name.
+    int hasSbreload = 0, hasKillall = 0, hasBackboardd = 0, hasSpringBoard = 0;
+    if (argv) {
+        for (int i = 0; i < 4 && argv[i]; i++) {
+            if (strstr(argv[i], "sbreload")) hasSbreload = 1;
+            if (strstr(argv[i], "killall")) hasKillall = 1;
+            if (strstr(argv[i], "backboardd")) hasBackboardd = 1;
+            if (strstr(argv[i], "SpringBoard")) hasSpringBoard = 1;
+        }
+    }
+    char line[320];
+    int length = snprintf(line, sizeof(line),
+        "%ld pid=%ld event=%s exe=%s sbreload=%d killall=%d backboardd=%d SpringBoard=%d target=%ld sig=%d\n",
+        (long)time(NULL), (long)getpid(), kind, baseName(exe),
+        hasSbreload, hasKillall, hasBackboardd, hasSpringBoard,
+        (long)target, signalNumber);
+    if (length <= 0) return;
+    if ((size_t)length >= sizeof(line)) length = (int)sizeof(line) - 1;
+    int fd = open(kDiagnosticPath, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd >= 0) {
+        (void)write(fd, line, (size_t)length);
+        (void)close(fd);
+    }
 }
 
-static bool isTargetSpawn(const char *path, char *const argv[]) {
-    const char *name = lastPathComponent(path);
-    if (strcmp(name, "sbreload") == 0) return true;
+static bool isPlainSbreload(const char *command) {
+    if (!command) return false;
+    while (isspace((unsigned char)*command)) command++;
+    const char *end = command + strlen(command);
+    while (end > command && isspace((unsigned char)end[-1])) end--;
+    const char *slash = command;
+    for (const char *p = command; p < end; p++) {
+        if (*p == '/') slash = p + 1;
+    }
+    size_t nameLength = (size_t)(end - slash);
+    return nameLength == 8 && strncmp(slash, "sbreload", 8) == 0;
+}
 
-    // Some applications invoke a simple command via /bin/sh -c sbreload.
+static bool isSbreloadSpawn(const char *path, char *const argv[]) {
+    const char *name = baseName(path);
+    if (strcmp(name, "sbreload") == 0) return true;
     if ((strcmp(name, "sh") == 0 || strcmp(name, "bash") == 0 ||
-         strcmp(name, "dash") == 0) &&
-        argv && argv[1] && argv[2] &&
-        strcmp(argv[1], "-c") == 0 && isExactSbreloadCommand(argv[2])) {
+         strcmp(name, "dash") == 0) && argv && argv[1] && argv[2] &&
+        strcmp(argv[1], "-c") == 0 && isPlainSbreload(argv[2])) {
         return true;
     }
     return false;
 }
 
 %hookf(int, posix_spawn,
-       pid_t *pid,
-       const char *path,
+       pid_t *pid, const char *path,
        const posix_spawn_file_actions_t *fileActions,
        const posix_spawnattr_t *attributes,
-       char *const argv[],
-       char *const envp[]) {
-    if (isTargetSpawn(path, argv)) {
+       char *const argv[], char *const envp[]) {
+    logEvent("posix_spawn", path, argv, 0, 0);
+    if (isSbreloadSpawn(path, argv)) {
         const char *replacement = jbroot("/usr/bin/killall");
-        char *const replacementArgs[] = {(char *)"killall", (char *)"SpringBoard", NULL};
-        NSLog(@"[iCleanerProRespringFix] Redirecting sbreload spawn to killall SpringBoard");
-        return %orig(pid, replacement, fileActions, attributes, replacementArgs, envp);
+        char *const args[] = {(char *)"killall", (char *)"SpringBoard", NULL};
+        logEvent("replace_sbreload", replacement, args, 0, 0);
+        return %orig(pid, replacement, fileActions, attributes, args, envp);
     }
     return %orig;
 }
 
 %hookf(int, posix_spawnp,
-       pid_t *pid,
-       const char *path,
+       pid_t *pid, const char *path,
        const posix_spawn_file_actions_t *fileActions,
        const posix_spawnattr_t *attributes,
-       char *const argv[],
-       char *const envp[]) {
-    if (isTargetSpawn(path, argv)) {
+       char *const argv[], char *const envp[]) {
+    logEvent("posix_spawnp", path, argv, 0, 0);
+    if (isSbreloadSpawn(path, argv)) {
         const char *replacement = jbroot("/usr/bin/killall");
-        char *const replacementArgs[] = {(char *)"killall", (char *)"SpringBoard", NULL};
-        NSLog(@"[iCleanerProRespringFix] Redirecting sbreload spawnp to killall SpringBoard");
-        return %orig(pid, replacement, fileActions, attributes, replacementArgs, envp);
+        char *const args[] = {(char *)"killall", (char *)"SpringBoard", NULL};
+        logEvent("replace_sbreload", replacement, args, 0, 0);
+        return %orig(pid, replacement, fileActions, attributes, args, envp);
     }
     return %orig;
 }
 
+// Observe alternative process launch paths without changing their behavior.
+%hookf(int, execve, const char *path, char *const argv[], char *const envp[]) {
+    logEvent("execve", path, argv, 0, 0);
+    return %orig;
+}
+
+%hookf(int, kill, pid_t target, int signalNumber) {
+    logEvent("kill", "(direct)", NULL, target, signalNumber);
+    return %orig;
+}
 
 %ctor {
     @autoreleasepool {
-        NSString *bundle = [[NSBundle mainBundle] bundleIdentifier];
-        if ([bundle isEqualToString:@"com.exile90.icleanerpro"] ||
-            [bundle isEqualToString:@"com.ivanobilenchi.icleaner"]) {
-            NSLog(@"[iCleanerProRespringFix] Injected into iCleaner Pro");
-            %init;
-        }
+        // Injection is limited by the MobileSubstrate filter plist.
+        // Record the actual host bundle ID before installing interception hooks.
+        NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
+        logEvent("loaded", [bundleID UTF8String], NULL, 0, 0);
+        %init;
     }
 }
