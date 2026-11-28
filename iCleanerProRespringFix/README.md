@@ -1,33 +1,31 @@
-# iCleaner Pro Respring Fix — test5 (v0.1.4 stopall, RootHide)
+# iCleaner Pro Respring Fix — Test6 (v0.1.5 proclog)
 
-## Evidence from user-supplied diagnostic2 log
+## Why this build exists
 
-- `event=loaded exe=com.ivanobilenchi.icleaner` confirms the tweak was loaded in iCleaner Pro.
-- The iCleaner Respring action issued **two** `posix_spawn exe=launchctl verb=stop backboardd=1` calls.
-- It also issued two `launchctl kickstart` calls with `backboardd=0`.
-- There is no logged `kill` call from iCleaner itself in this diagnostic2 test, and no evidence that ClockChime was explicitly killed.
+The user's test5 log shows **one** launchctl invocation containing `backboardd` and **one** successful `replace_launchctl_backboardd` event. It does not prove any backboardd command was left unmodified. Despite that replacement, ClockChime's ⏳ disappeared.
 
-The preceding test4 version replaced one matching backboardd call, but ClockChime's ⏳ still disappeared. The exact complete launchctl argument strings were not captured.
+Afterwards, test5 logged **two distinct kill(target, SIGTERM=15)** calls (followed by signal=0 checks). The target process names could not be determined from test5.
 
-## Experimental change in test5
+## What Test6 changes
 
-Within **iCleaner Pro only**, this build now matches `launchctl stop` with a standalone `backboardd` or `com.apple.backboardd` service label in any of the first several arguments, including optional domain prefixes. It redirects matching commands to RootHide `killall SpringBoard`.
+- **Keeps exactly the same command interception and replacement behavior as Test5.**
+- Adds a `v=test6` marker to diagnostic records.
+- Logs the known `launchctl` verb (`stop`, `kickstart`, etc.).
+- Tries to resolve the *executable name only* of the target for each `kill(pid, signal)` call using `proc_name`.
+- Does **not** change or suppress `kill()` calls.
 
-It does **not** intercept non-backboardd services, `launchctl kickstart`, or global commands. A fallback for plain `sbreload` is retained, though it was not observed in iCleaner.
+Logging remains app-scoped to iCleaner Pro; no change to SileoRespringFix or global process restarts. No shell arguments or full paths are written.
 
-The local diagnostic file is `/var/mobile/Documents/iCleanerProRespringFix.log`. If a command is redirected, it logs `event=replace_launchctl_backboardd`.
+## How to test
 
-**This is not verified to fix ClockChime.** SpringBoard could restart before iCleaner finishes issuing the next command, or another system component could still affect ClockChime.
+1. Install `0.1.5~proclog` from the `icleaner-roothide-v0.1.5-proclog` prerelease directly using RootHide Sileo. It upgrades the iCleaner test5 package.
+2. Fully close and reopen iCleaner Pro. Check that `v=test6 event=loaded` appears in Filza at `/var/mobile/Documents/iCleanerProRespringFix.log`.
+3. Only if comfortable, perform a noncritical operation and accept iCleaner's own Respring **once**.
+4. Send the newest lines with `v=test6`, particularly `event=kill ... target_name=...`, whether or not the ClockChime ⏳ remains.
 
-## Test and fallback
+If `target_name=ClockChime` appears, that would support direct termination as a cause. If target names are unavailable/unknown or different, the cause is still undetermined.
 
-1. Install the test5 `*_iphoneos-arm64e.deb` from release `icleaner-roothide-v0.1.4-stopall` in RootHide Sileo. It replaces diagnostic2.
-2. Reopen iCleaner Pro, check ClockChime's ⏳, and test only a nonessential cleaning operation.
-3. Accept iCleaner's own Respring once and check ⏳.
-4. If it disappears, send only the newly appended lines of the local log. Check whether `replace_launchctl_backboardd` appears.
-5. For normal usage, the confirmed workaround is to cancel iCleaner's own Respring prompt and instead Respring through Control Center.
-
-Do not change iOS, jailbreak, SileoRespringFix, Immortalizer, or critical tweak settings for this test.
+For routine usage, cancel iCleaner's own Respring and use the previously successful Control Center Respring. Do not modify iOS 17.0, Dopamine RootHide, Immortalizer, NiceBarX, or SileoRespringFix for this test.
 
 ## Build
 ```sh

@@ -1,8 +1,8 @@
 Package: com.ysoojin.icleanerprorespringfix
-Name: iCleaner Pro Respring Fix (RootHide Test 5)
-Version: 0.1.4~stopall
+Name: iCleaner Pro Respring Fix (RootHide Test 6)
+Version: 0.1.5~proclog
 Architecture: iphoneos-arm
-Description: Experimental iCleaner-only RootHide shim for launchctl stop of backboardd; logs calls.
+Description: Experimental iCleaner-only RootHide shim; diagnoses target process names of kill signals.
 Maintainer: ysoojin
 Author: ysoojin
 Section: Tweaks

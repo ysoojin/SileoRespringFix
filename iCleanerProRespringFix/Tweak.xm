@@ -5,6 +5,8 @@
 #import <spawn.h>
 #import <roothide.h>
 #include <ctype.h>
+#include <dlfcn.h>
+#include <stdint.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -20,8 +22,41 @@ static const char *baseName(const char *path) {
     return slash ? slash + 1 : path;
 }
 
+// Safe, restricted classification of launchctl actions.
+static const char *knownLaunchctlVerb(const char *exe, char *const argv[]) {
+    if (strcmp(baseName(exe), "launchctl") != 0 || !argv || !argv[1]) return "-";
+    static const char *verbs[] = {"stop", "start", "kickstart", "bootout", "bootstrap",
+                                  "enable", "disable", "kill", "list", "print", NULL};
+    for (int i = 0; verbs[i]; i++) if (strcmp(argv[1], verbs[i]) == 0) return verbs[i];
+    return "other";
+}
+
+// Resolve only the process name of a kill() target; never log full process paths.
+static void nameOfPid(pid_t target, char *output, size_t outputSize) {
+    if (!output || outputSize < 2) return;
+    snprintf(output, outputSize, "-");
+    if (target <= 0) return;
+    void *handle = dlopen("/usr/lib/libproc.dylib", RTLD_LAZY | RTLD_LOCAL);
+    if (!handle) {
+        snprintf(output, outputSize, "unavailable");
+        return;
+    }
+    typedef int (*ProcNameFunction)(int, void *, uint32_t);
+    ProcNameFunction procNameFn = (ProcNameFunction)dlsym(handle, "proc_name");
+    if (procNameFn) {
+        char name[128] = {0};
+        if (procNameFn((int)target, name, sizeof(name)) > 0 && name[0])
+            snprintf(output, outputSize, "%.63s", name);
+        else
+            snprintf(output, outputSize, "unknown");
+    } else {
+        snprintf(output, outputSize, "unavailable");
+    }
+    dlclose(handle);
+}
+
 static void logEvent(const char *kind, const char *exe, char *const argv[], pid_t target, int signalNumber) {
-    // Avoid logging command contents; only record keywords and executable name.
+    // Keep the prior test5 matching behavior intact. Log classified metadata only.
     int hasSbreload = 0, hasKillall = 0, hasBackboardd = 0, hasSpringBoard = 0;
     if (argv) {
         for (int i = 0; i < 8 && argv[i]; i++) {
@@ -31,12 +66,15 @@ static void logEvent(const char *kind, const char *exe, char *const argv[], pid_
             if (strstr(argv[i], "SpringBoard")) hasSpringBoard = 1;
         }
     }
-    char line[320];
+    char targetName[64] = {0};
+    nameOfPid(target, targetName, sizeof(targetName));
+    const char *verb = knownLaunchctlVerb(exe, argv);
+    char line[512];
     int length = snprintf(line, sizeof(line),
-        "%ld pid=%ld event=%s exe=%s sbreload=%d killall=%d backboardd=%d SpringBoard=%d target=%ld sig=%d\n",
-        (long)time(NULL), (long)getpid(), kind, baseName(exe),
+        "%ld v=test6 pid=%ld event=%s exe=%s verb=%s sbreload=%d killall=%d backboardd=%d SpringBoard=%d target=%ld target_name=%s sig=%d\n",
+        (long)time(NULL), (long)getpid(), kind, baseName(exe), verb,
         hasSbreload, hasKillall, hasBackboardd, hasSpringBoard,
-        (long)target, signalNumber);
+        (long)target, targetName, signalNumber);
     if (length <= 0) return;
     if ((size_t)length >= sizeof(line)) length = (int)sizeof(line) - 1;
     int fd = open(kDiagnosticPath, O_WRONLY | O_CREAT | O_APPEND, 0644);
