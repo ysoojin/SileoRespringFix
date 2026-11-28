@@ -1,9 +1,13 @@
-name: Build RootHide DEB
+name: Build and Release RootHide DEB
 
 on:
   push:
-  pull_request:
+    branches:
+      - fix/native-roothide-package
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-roothide:
@@ -28,9 +32,34 @@ jobs:
           find packages -name '*_iphoneos-arm64e.deb' -print
           test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
 
-      - name: Upload RootHide DEB
+      - name: Upload RootHide DEB artifact
         uses: actions/upload-artifact@v4
         with:
           name: SileoRespringFix-RootHide
           path: packages/*_iphoneos-arm64e.deb
           if-no-files-found: error
+
+      - name: Publish pre-release with DEB
+        if: github.ref == 'refs/heads/fix/native-roothide-package'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(packages/*_iphoneos-arm64e.deb)
+          if [ "${#debs[@]}" -eq 0 ]; then
+            echo "No RootHide package was built" >&2
+            exit 1
+          fi
+          tag="v0.0.1-roothide.1"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${debs[@]}" --clobber
+          else
+            gh release create "$tag" "${debs[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "SileoRespringFix RootHide v0.0.1 (test)" \
+              --notes "Native RootHide build. Tested to compile; NOT device-tested. May not work with current Sileo internals. Install directly in RootHide Sileo; do not run through RootHide Patcher." \
+              --prerelease
+          fi
