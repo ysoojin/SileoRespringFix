@@ -95,7 +95,8 @@ static bool isTargetSpawn(const char *path, char *const argv[]) {
 %ctor {
     @autoreleasepool {
         NSString *bundle = [[NSBundle mainBundle] bundleIdentifier];
-        if ([bundle isEqualToString:@"com.exile90.icleanerpro"]) {
+        if ([bundle isEqualToString:@"com.exile90.icleanerpro"] ||
+            [bundle isEqualToString:@"com.ivanobilenchi.icleaner"]) {
             NSLog(@"[iCleanerProRespringFix] Injected into iCleaner Pro");
             %init;
         }
