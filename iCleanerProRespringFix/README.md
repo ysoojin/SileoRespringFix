@@ -1,34 +1,28 @@
-# iCleanerPro RootHide
+# iCleanerPro RootHide — 0.2.3~cleanup1 (experimental)
 
-Version **0.2.2** | Package `com.ysoojin.icleanerprorespringfix`
+**Not a production release.** This package builds only as a separate GitHub Actions artifact. The proven v0.2.2 Release is unchanged.
 
-Fixes iCleaner Pro **7.10.0**'s own Respring action in the tested iOS 17.0 / Dopamine RootHide environment. The original iCleaner implementation restarts `backboardd`, which caused ClockChime's Immortalizer ⏳ indicator to disappear. This tweak hooks `+[ICThisDevice respring]` and invokes RootHide's `killall SpringBoard` instead.
+## Why this exists
 
-The user confirmed that the ⏳ indicator **remains visible** after respringing from iCleaner with the same method hook.
+On the reported **iPhone 14 Pro Max, iOS 17.0, Dopamine RootHide, iCleaner Pro 7.10.0**, iCleaner's addons Respring was fixed by the existing `+[ICThisDevice respring]` hook. But after **Clean → Yes (Respring)** the ClockChime Immortalizer ⏳ icon disappeared. Excluding ClockChime in iCleaner prevents the earlier "ClockChime Terminated" banner but not the disappearance after restarting.
 
-## Behavior
+Static inspection of the uploaded original DEB `com.exile90.icleanerpro_7.10.0_iphoneos-arm64e` found that the cleanup-completion alert sends `deviceAction=2`, which uses `-[UIDevice rebuildUICacheAndRespring]`. That method calls `+[ICThisDevice uicache]`, waits ~3 seconds, and then calls `-[UIDevice respring]`, which finally calls `+[ICThisDevice respring]`. Thus the existing v0.2.2 hook is too late to avoid the `uicache` step.
 
-- Only hooks iCleaner Pro; no system-wide spawn or kill hooks
-- Never invokes iCleaner's original backboardd restart as fallback
-- Does not write diagnostic logs
-- Leaves SileoRespringFix unchanged
+## Test change
 
-## Install
+This build retains the original **v0.2.2 class-method respring hook** but additionally replaces `-[UIDevice rebuildUICacheAndRespring]` with a SpringBoard-only restart, omitting `uicache`. This specifically tests whether the extra step is responsible.
 
-Download the iCleaner Pro DEB from the [RootHide release](https://github.com/ysoojin/SileoRespringFix/releases/tag/icleaner-roothide-v0.2.2) and install directly in RootHide Sileo. The package ID is unchanged from earlier iCleaner test versions, so it upgrades the installed tweak.
+**Side effect:** Any explicit "Rebuild UICache and Respring" feature using the same `UIDevice` method is also intercepted, and will *not* rebuild UICache. Revert to 0.2.2 if you need that function. No system-wide hooks or extra test dialogs.
 
-If you previously tested a diagnostic build, the old `/var/mobile/Documents/iCleanerProRespringFix.log` file remains on disk until manually deleted (e.g., with Filza). Version 0.2.1 does not create or append to this file.
+## Cautious test
 
-## Build
+1. Do not test unless the ClockChime hourglass is already restored/healthy. A test build does not repair a previously broken hourglass.
+2. Keep **ClockChime excluded** in iCleaner.
+3. Upgrade only the iCleanerPro RootHide package to 0.2.3~cleanup1 using RootHide Sileo. The package ID is unchanged.
+4. Fully quit and relaunch iCleaner, then run **Clean** once with minimal safe options. Only after cleaning finishes and the **Yes / Respring** prompt appears, check whether the hourglass is still visible.
+5. If the hourglass has already disappeared **before** the prompt, stop: cleaning itself is still damaging its state.
+6. If the hourglass remains, select the iCleaner Yes/Respring once and check whether ⏳ remains afterwards. If it disappears again, do not repeat; revert to v0.2.2 and report exactly when it disappeared.
 
-```sh
-cd iCleanerProRespringFix
-make clean
-make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
-```
+This tweak is not confirmed to solve the issue. In particular, `uicache` is a hypothesis, not a proven cause.
 
-Only iCleaner Pro 7.10.0 on the user's setup has been tested. No wider compatibility guarantee is made.
-
-## Name-only update in 0.2.2
-
-Version 0.2.2 changes the Sileo package display name to **iCleanerPro RootHide** and updates release documentation. The original `iCleanerProRespringFix/Tweak.xm` and package identifier are unchanged; its working respring behavior is identical to 0.2.1.
+No SileoRespringFix/Lynx2RespringFix source or Releases are modified.

@@ -1,8 +1,8 @@
 Package: com.ysoojin.icleanerprorespringfix
-Name: iCleanerPro RootHide
-Version: 0.2.2
+Name: iCleanerPro RootHide (Cleanup Test)
+Version: 0.2.3~cleanup1
 Architecture: iphoneos-arm
-Description: Replace iCleaner Pro 7.10.0's backboardd restart with a SpringBoard-only respring on RootHide.
+Description: Tests bypassing uicache before iCleaner Pro cleanup-completion respring to preserve ClockChime hourglass.
 Maintainer: ysoojin
 Author: ysoojin
 Section: Tweaks

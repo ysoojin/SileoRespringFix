@@ -1,0 +1,40 @@
+name: iCleanerPro cleanup Respring test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/icleaner-cleanup-respring-test]
+    paths:
+      - 'iCleanerProRespringFix/**'
+      - '.github/workflows/icleaner-cleanup-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install RootHide Theos and iOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ldid xz dpkg
+          git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/theos/sdks"
+          curl --fail --location --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz"
+          tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
+      - name: Build test DEB
+        working-directory: iCleanerProRespringFix
+        shell: bash
+        run: |
+          set -euo pipefail
+          make clean
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iCleanerPro-RootHide-Cleanup-TEST
+          path: iCleanerProRespringFix/packages/*_iphoneos-arm64e.deb
