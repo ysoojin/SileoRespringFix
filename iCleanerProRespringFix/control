@@ -1,8 +1,8 @@
 Package: com.ysoojin.icleanerprorespringfix
 Name: iCleanerPro RootHide
-Version: 0.2.2
+Version: 0.2.3
 Architecture: iphoneos-arm
-Description: Replace iCleaner Pro 7.10.0's backboardd restart with a SpringBoard-only respring on RootHide.
+Description: Use SpringBoard-only respring for iCleaner Pro 7.10.0 addons and clean-completion on RootHide, preserving ClockChime.
 Maintainer: ysoojin
 Author: ysoojin
 Section: Tweaks
