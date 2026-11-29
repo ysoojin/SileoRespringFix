@@ -7,21 +7,20 @@ on:
       - 'Lynx2RespringFix/**'
       - '.github/workflows/lynx2-roothide.yml'
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: 'Replace the existing v0.6.2 Release DEB'
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: lynx2-roothide-release
+  cancel-in-progress: false
+
 jobs:
-  build:
+  build-and-release:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@v4
       - name: Install RootHide Theos and iOS SDK
         shell: bash
         run: |
@@ -33,7 +32,7 @@ jobs:
           curl --fail --location --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz"
           tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
           test -d "$HOME/theos/sdks/iPhoneOS15.6.sdk"
-      - name: Build DEB
+      - name: Build RootHide DEB
         working-directory: Lynx2RespringFix
         shell: bash
         run: |
@@ -41,17 +40,34 @@ jobs:
           make clean
           make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
           test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
-      - uses: actions/upload-artifact@v4
+      - name: Save DEB as Actions artifact
+        uses: actions/upload-artifact@v4
         with:
           name: Lynx2RespringFix-RootHide-v0.6.2
           path: Lynx2RespringFix/packages/*_iphoneos-arm64e.deb
-      - name: Update Release only when explicitly requested
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+      - name: Publish DEB to GitHub Releases
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh release view lynx2-roothide-v0.6.2
-          gh release upload lynx2-roothide-v0.6.2 Lynx2RespringFix/packages/*_iphoneos-arm64e.deb --clobber
+          shopt -s nullglob
+          debs=(Lynx2RespringFix/packages/*_iphoneos-arm64e.deb)
+          test "${#debs[@]}" -eq 1
+          tag="lynx2-roothide-v0.6.2"
+          filename="${debs[0]##*/}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq "$filename"; then
+              echo "Existing DEB retained: $filename"
+            else
+              gh release upload "$tag" "${debs[0]}"
+            fi
+          else
+            gh release create "$tag" "${debs[0]}" \
+              --target "$GITHUB_SHA" \
+              --title "Lynx2RespringFix RootHide v0.6.2" \
+              --notes "Lynx 2.5.4 / iOS 17.0 / Dopamine RootHide. On Apply → Confirm, performs a one-second delayed SpringBoard-only respring. The tested build retained the ClockChime hourglass and applied Lynx settings. Compatibility with other configurations is unverified."
+          fi
+          gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq "$filename"
+          echo "Release: https://github.com/$GH_REPO/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
