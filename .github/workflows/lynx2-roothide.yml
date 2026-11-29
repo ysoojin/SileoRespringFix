@@ -43,7 +43,7 @@ jobs:
       - name: Save DEB as Actions artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Lynx2RespringFix-RootHide-v0.6.2
+          name: Lynx2RespringFix-RootHide-v0.6.3
           path: Lynx2RespringFix/packages/*_iphoneos-arm64e.deb
       - name: Publish DEB to GitHub Releases
         shell: bash
@@ -55,7 +55,7 @@ jobs:
           shopt -s nullglob
           debs=(Lynx2RespringFix/packages/*_iphoneos-arm64e.deb)
           test "${#debs[@]}" -eq 1
-          tag="lynx2-roothide-v0.6.2"
+          tag="lynx2-roothide-v0.6.3"
           filename="${debs[0]##*/}"
           if gh release view "$tag" >/dev/null 2>&1; then
             if gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq "$filename"; then
@@ -66,8 +66,8 @@ jobs:
           else
             gh release create "$tag" "${debs[0]}" \
               --target "$GITHUB_SHA" \
-              --title "Lynx2RespringFix RootHide v0.6.2" \
-              --notes "Lynx 2.5.4 / iOS 17.0 / Dopamine RootHide. On Apply → Confirm, performs a one-second delayed SpringBoard-only respring. The tested build retained the ClockChime hourglass and applied Lynx settings. Compatibility with other configurations is unverified."
+              --title "Lynx2RespringFix RootHide v0.6.3" \
+              --notes "Lynx 2.5.4 / iOS 17.0 / Dopamine RootHide. On Apply → Confirm, performs a one-second delayed SpringBoard-only respring and resets the request guard so later Apply actions work again. Derived from device-tested delay1 behavior; guard reset is pending device verification. Compatibility with other configurations is unverified."
           fi
           gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq "$filename"
           echo "Release: https://github.com/$GH_REPO/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

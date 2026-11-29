@@ -1,4 +1,4 @@
-// Lynx2RespringFix 0.6.2 — targeted Lynx 2.5.4 RootHide respring shim.
+// Lynx2RespringFix 0.6.3 — targeted Lynx 2.5.4 RootHide respring shim.
 // 0.5 diagnostic proved Apply -> Confirm invokes -[LynxRootListController respring].
 // Replace only that method with the SpringBoard-only respring used in the
 // working SileoRespringFix and iCleanerProRespringFix patches.
@@ -44,8 +44,14 @@ static void ReplacementRespring(id self, SEL _cmd) {
     sRespringScheduled = YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1 * NSEC_PER_SEC),
         dispatch_get_main_queue(), ^{
-            BOOL success = SpringBoardOnlyRespring();
-            if (!success) sRespringScheduled = NO;
+            (void)SpringBoardOnlyRespring();
+            // Release the request guard even when killall was successfully
+            // launched: Settings can survive a SpringBoard-only restart.
+            // A permanent guard made later Lynx Apply operations do nothing.
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC),
+                dispatch_get_main_queue(), ^{
+                    sRespringScheduled = NO;
+                });
         });
 }
 
@@ -113,7 +119,7 @@ static void OnLynxBundleImage(const struct mach_header *header, intptr_t slide) 
 %ctor {
     @autoreleasepool {
         if (!IsSettings()) return;
-        NSLog(@"[Lynx2RespringFix] 0.6.2 loaded into Settings");
+        NSLog(@"[Lynx2RespringFix] 0.6.3 loaded into Settings");
         _dyld_register_func_for_add_image(OnLynxBundleImage);
         dispatch_async(dispatch_get_main_queue(), ^{ InstallHook(); });
     }

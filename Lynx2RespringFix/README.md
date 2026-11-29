@@ -1,26 +1,23 @@
-# Lynx 2 Respring Fix — RootHide v0.6.2
+# Lynx2RespringFix RootHide v0.6.3
 
-The device-tested 0.6.2~delay1 implementation is now released as **0.6.2**.
+Fixes a repeat-use issue in v0.6.2: after the first successful Lynx Apply → Confirm, the tweak's `sRespringScheduled` guard could remain true for the rest of the Settings app process lifetime, so later Apply actions did not restart SpringBoard.
 
 ## Behavior
+- Hooks only `-[LynxRootListController respring]` for Lynx 2.5.4 inside Settings.
+- Uses RootHide's `killall SpringBoard` **one second after** Apply → Confirm, following the timing of the previously tested `0.6.2~delay1` build.
+- Guards against rapid duplicate Apply requests, then **clears the guard two seconds after the respring attempt**, including successful spawns, so future Apply actions can respring again.
+- No extra test/diagnostic popups or broad process hooks; the original Lynx respring is never invoked as a fallback.
+- Does not change SileoRespringFix or iCleanerPro RootHide.
 
-- Replaces the confirmed `-[LynxRootListController respring]` method inside Apple Settings for Lynx 2.5.4.
-- On Lynx **Apply → Confirm**, schedules RootHide's `killall SpringBoard` **one second later**, allowing settings to settle.
-- Does not run the original Lynx respring and does not display test dialogs.
-- Does not modify the separate SileoRespringFix or iCleanerPro RootHide tweaks.
+## Installation and test
 
-## Tested configuration and results
+Download the package from [v0.6.3 Releases](https://github.com/ysoojin/SileoRespringFix/releases/tag/lynx2-roothide-v0.6.3) and upgrade via RootHide Sileo. **Force-quit Settings from the app switcher after installation, then relaunch Settings**. This is important because the old v0.6.2 guard remains in the memory of an already-running Settings process.
 
-Device: iPhone 14 Pro Max, iOS 17.0, Dopamine RootHide, Lynx 2.5.4, ClockChime / Immortalizer.
+Use a harmless Lynx preference and Apply → Confirm. Check the hourglass and the setting's appearance, then repeat another Apply only after SpringBoard is fully running. The one-second delay was previously tested successfully; the reset of the guard in 0.6.3 still needs a device test.
 
-The user confirmed that the delay test preserved the hourglass ⏳ and applied Lynx settings. Previous 0.6.1 preserved the hourglass but required another CC Respring to apply Lynx appearance changes. No compatibility guarantee beyond this configuration.
-
-## Install
-
-Download the arm64e DEB from [Lynx2RespringFix RootHide v0.6.2](https://github.com/ysoojin/SileoRespringFix/releases/tag/lynx2-roothide-v0.6.2). Install using RootHide Sileo, then fully quit and reopen the Settings app. The package identifier `com.ysoojin.lynx2respringfix` is unchanged, so this upgrades previous test builds.
+Tested environment so far: iPhone 14 Pro Max, iOS 17.0, Dopamine RootHide, Lynx 2.5.4, ClockChime / Immortalizer. Other configurations are unverified.
 
 ## Build
-
 ```sh
 cd Lynx2RespringFix
 make clean
