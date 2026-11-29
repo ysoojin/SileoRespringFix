@@ -1,4 +1,4 @@
-# SileoRespringFix and iCleaner Pro Respring Fix — RootHide
+# SileoRespringFix and iCleanerPro RootHide
 
 This fork contains two RootHide-native tweaks. Both have been tested on **iOS 17.0, Dopamine RootHide** with ClockChime and Immortalizer; the user confirmed that the ⏳ indicator remains after a respring.
 
@@ -12,13 +12,13 @@ RootHide-native port of [Nightwind's SileoRespringFix](https://github.com/Nightw
 
 The original package identifier and copyright are retained. RootHide binaries are built natively with RootHide Theos instead of using RootHide Patcher.
 
-## iCleaner Pro Respring Fix
+## iCleanerPro RootHide
 
 Hooks the native `+[ICThisDevice respring]` method in **iCleaner Pro 7.10.0**, replacing iCleaner's original backboardd/SpringBoard restart sequence with a SpringBoard-only respring.
 
 - Package ID: `com.ysoojin.icleanerprorespringfix`
-- Version: **0.2.1**
-- Release: [iCleaner Pro Respring Fix RootHide](https://github.com/ysoojin/SileoRespringFix/releases/tag/icleaner-roothide-v0.2.1)
+- Version: **0.2.2**
+- Release: [iCleanerPro RootHide](https://github.com/ysoojin/SileoRespringFix/releases/tag/icleaner-roothide-v0.2.2)
 
 This version **does not write diagnostic logs** and does not hook generic process-launch or kill APIs. It is limited to the iCleaner app.
 
@@ -26,7 +26,7 @@ This version **does not write diagnostic logs** and does not hook generic proces
 
 Download the `*_iphoneos-arm64e.deb` package from the relevant GitHub Release and install it directly in RootHide Sileo. Do not use RootHide Patcher.
 
-Both package IDs remain the same, so installing these releases updates earlier builds. Once updated to iCleaner Pro Respring Fix 0.2.1, the tweak will not append to the old `/var/mobile/Documents/iCleanerProRespringFix.log` file. If desired, delete that old file manually in Filza.
+Both package IDs remain the same, so installing these releases updates earlier builds. Once updated to iCleanerPro RootHide 0.2.2, the tweak will not append to the old `/var/mobile/Documents/iCleanerProRespringFix.log` file. If desired, delete that old file manually in Filza.
 
 ## Build
 
