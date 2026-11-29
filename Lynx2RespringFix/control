@@ -1,0 +1,9 @@
+Package: com.ysoojin.lynx2respringfix
+Name: Lynx 2 Respring Fix (RootHide)
+Version: 0.6.2
+Architecture: iphoneos-arm
+Description: Lynx 2.5.4 SpringBoard-only respring with a one-second delay.
+Maintainer: ysoojin
+Author: ysoojin
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000)

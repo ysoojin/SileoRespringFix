@@ -1,0 +1,57 @@
+name: Lynx2RespringFix RootHide DEB
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Lynx2RespringFix/**'
+      - '.github/workflows/lynx2-roothide.yml'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Replace the existing v0.6.2 Release DEB'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install RootHide Theos and iOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ldid xz dpkg
+          git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/theos/sdks"
+          curl --fail --location --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz"
+          tar -xJf "$RUNNER_TEMP/iPhoneOS15.6.sdk.tar.xz" -C "$HOME/theos/sdks"
+          test -d "$HOME/theos/sdks/iPhoneOS15.6.sdk"
+      - name: Build DEB
+        working-directory: Lynx2RespringFix
+        shell: bash
+        run: |
+          set -euo pipefail
+          make clean
+          make package THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1
+          test -n "$(find packages -name '*_iphoneos-arm64e.deb' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lynx2RespringFix-RootHide-v0.6.2
+          path: Lynx2RespringFix/packages/*_iphoneos-arm64e.deb
+      - name: Update Release only when explicitly requested
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view lynx2-roothide-v0.6.2
+          gh release upload lynx2-roothide-v0.6.2 Lynx2RespringFix/packages/*_iphoneos-arm64e.deb --clobber
